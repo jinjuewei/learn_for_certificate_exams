@@ -1,0 +1,13 @@
+[
+  {
+    "order": 0,
+    "file": "pages/00-hub.tsx",
+    "canvas_id": "00000000-0000-0000-0000-000000000001",
+    "kind": "hub",
+    "module": null,
+    "lesson_number": null,
+    "title": "Course Hub",
+    "prev_id": null,
+    "next_id": null
+  }
+]

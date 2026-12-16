@@ -1,0 +1,23 @@
+{
+  "name": "learn-for-certificate-exams",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Static study sites for certification exams, starting with Snowflake SnowPro Core (COF-C03).",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "new-course": "node scripts/new-course.mjs",
+    "preview": "npx --yes serve dist -p 4173",
+    "deploy": "node scripts/deploy.mjs"
+  },
+  "dependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "esbuild": "^0.25.0",
+    "wrangler": "^4.0.0"
+  }
+}
