@@ -125,7 +125,7 @@ npx wrangler d1 migrations apply learn-for-certificate-exams-progress --remote
 
 Do **not** set `DEV_AUTH_BYPASS` in production.
 
-5. **Deploy** (or push to `master`)
+5. **Deploy** (or push to GitHub `master`)
 
 ```bash
 npm run build
@@ -134,7 +134,7 @@ export CLOUDFLARE_ACCOUNT_ID=…
 npm run deploy
 ```
 
-`wrangler pages deploy dist --project-name=learn-for-certificate-exams --branch=master` uploads `dist/` **and** root `functions/`.
+`wrangler pages deploy dist --project-name=learn-for-certificate-exams --branch=main` uploads `dist/` **and** root `functions/`.
 
 ### GitHub Actions token permissions
 
@@ -145,7 +145,7 @@ Existing secrets `CLOUDFLARE_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID` are enough for
 
 ### Deploy branch
 
-Production branch is **`master`**. `npm run deploy` defaults to `--branch=master` (override with `CF_PAGES_BRANCH` or `--branch`).
+The GitHub default branch is **`master`** (workflow triggers on push to `master`). The Cloudflare Pages project's production branch is **`main`** and cannot be renamed. CI therefore sets `CF_PAGES_BRANCH=main`, and `npm run deploy` defaults to `--branch=main`, so a push to git `master` still deploys Pages production. Override with `CF_PAGES_BRANCH` or `--branch` only for preview uploads.
 
 ## Adding a new course
 
