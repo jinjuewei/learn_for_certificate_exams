@@ -9,7 +9,7 @@
  * Optional:
  *   CF_PAGES_PROJECT       – Pages project name (default: learn-for-certificate-exams)
  *   CF_PAGES_BRANCH        – Git branch Pages should treat this upload as
- *                            (default: main → production). Override for previews.
+ *                            (default: master → production). Override for previews.
  *
  * CLI:
  *   npm run deploy -- --branch preview-feature
@@ -23,7 +23,7 @@ const root = path.resolve(import.meta.dirname, "..");
 const dist = path.join(root, "dist");
 const projectName =
   process.env.CF_PAGES_PROJECT || "learn-for-certificate-exams";
-const DEFAULT_BRANCH = "main";
+const DEFAULT_BRANCH = "master";
 
 function parseBranchArg(argv) {
   for (let i = 0; i < argv.length; i += 1) {

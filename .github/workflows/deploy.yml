@@ -35,5 +35,5 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           # Explicit production branch so local checkouts / detached HEADs
           # cannot accidentally create a preview deployment.
-          CF_PAGES_BRANCH: main
+          CF_PAGES_BRANCH: master
         run: npm run deploy

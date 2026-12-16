@@ -157,10 +157,10 @@ function detectCanvasStore(pagesDir, explicit) {
 }
 
 /**
- * Rewrite cursor.com/canvas store URLs to relative HTML paths using the
- * course manifest. Also decode \\uXXXX (esbuild leaves them literal in JSX attrs).
+ * Rewrite canvas URLs, decode \\uXXXX, and inject progress recording for
+ * quiz/mock pages (keeps page content otherwise verbatim).
  */
-function materializePage(pageTsxAbs, outPath, { idToHtml, storePrefix }) {
+function materializePage(pageTsxAbs, outPath, { idToHtml, storePrefix, kind }) {
   let text = fs.readFileSync(pageTsxAbs, "utf8");
 
   text = text.replace(/\\u([0-9a-fA-F]{4})/g, (_, hex) =>
@@ -184,12 +184,81 @@ function materializePage(pageTsxAbs, outPath, { idToHtml, storePrefix }) {
     );
   }
 
-  // Any remaining canvas store URLs (unknown store prefixes) → hub fallback
-  // when the id is in this course's manifest.
   text = text.replace(
     /https:\/\/cursor\.com\/canvas\/store-[0-9a-fA-F-]+\/([0-9a-fA-F-]{36})/g,
     (_, id) => idToHtml.get(id) || "00-hub.html",
   );
+
+  const isQuiz = kind === "quiz";
+  const isMock =
+    kind === "mock" ||
+    kind === "mock_exam" ||
+    path.basename(pageTsxAbs).includes("mock-exam");
+
+  if ((isQuiz || isMock) && !text.includes("__LFCE_PROGRESS_RECORD__")) {
+    // Ensure useEffect is imported from grok/canvas.
+    if (/from\s+"grok\/canvas"/.test(text) && !/\buseEffect\b/.test(text)) {
+      text = text.replace(
+        /import\s*\{([^}]+)\}\s*from\s*"grok\/canvas";/,
+        (full, inner) => {
+          const names = inner
+            .split(",")
+            .map((s) => s.trim())
+            .filter(Boolean);
+          if (!names.includes("useEffect")) names.push("useEffect");
+          return `import {\n  ${names.join(",\n  ")}\n} from "grok/canvas";`;
+        },
+      );
+    }
+
+    const recordBlock = isMock
+      ? `
+  // __LFCE_PROGRESS_RECORD__
+  useEffect(() => {
+    if (!submitted) return;
+    const timeUsedMs =
+      typeof startAt === "number" && startAt
+        ? Math.min(
+            typeof EXAM_MS === "number" ? EXAM_MS : 0,
+            Math.max(0, Date.now() - startAt),
+          )
+        : null;
+    const domains =
+      typeof domainStats !== "undefined"
+        ? domainStats.map((d) => ({
+            id: d.id,
+            label: d.label || d.title || d.id,
+            correct: d.correct,
+            total: d.total,
+          }))
+        : [];
+    window.__LFCE_PROGRESS__?.recordPageAttempt?.({
+      score,
+      total: QUESTIONS.length,
+      answers,
+      domains,
+      timeUsedMs,
+    });
+  }, [submitted, score, answers]);
+`
+      : `
+  // __LFCE_PROGRESS_RECORD__
+  useEffect(() => {
+    if (!submitted) return;
+    window.__LFCE_PROGRESS__?.recordPageAttempt?.({
+      score,
+      total: QUESTIONS.length,
+      answers,
+    });
+  }, [submitted, score, answers]);
+`;
+
+    // Insert before the main return of the default export component.
+    const returnIdx = text.lastIndexOf("\n  return (");
+    if (returnIdx !== -1) {
+      text = text.slice(0, returnIdx) + recordBlock + text.slice(returnIdx);
+    }
+  }
 
   fs.writeFileSync(outPath, text);
   return outPath;
@@ -227,7 +296,8 @@ export default Page;
   );
 }
 
-function htmlShell({ title, body, scriptSrc, cssHref, faviconHref }) {
+function htmlShell({ title, body, scriptSrc, cssHref, faviconHref, pageMeta }) {
+  const metaJson = JSON.stringify(pageMeta || null).replace(/</g, "\\u003c");
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -236,6 +306,7 @@ function htmlShell({ title, body, scriptSrc, cssHref, faviconHref }) {
   <title>${escapeHtml(title)}</title>
   <link rel="icon" href="${faviconHref}" type="image/svg+xml" />
   <link rel="stylesheet" href="${cssHref}" />
+  <script>window.__LFCE_PAGE__ = ${metaJson};</script>
 </head>
 <body>
   <div id="root">${body}</div>
@@ -372,8 +443,26 @@ async function buildCourse(course, { allCoursesForLanding }) {
     fail(`Course "${course.id}" has no .tsx pages in pages/.`);
   }
 
-  const titleByFile = Object.fromEntries(
-    course.manifest.map((e) => [path.basename(e.file), e.title]),
+  const metaByFile = Object.fromEntries(
+    course.manifest.map((e) => [
+      path.basename(e.file),
+      {
+        courseId: course.id,
+        pageId: e.canvas_id,
+        kind:
+          e.kind ||
+          (String(e.file).includes("mock")
+            ? "mock"
+            : String(e.file).includes("quiz")
+              ? "quiz"
+              : String(e.file).includes("hub")
+                ? "hub"
+                : "lesson"),
+        title: e.title,
+        lessonNumber: e.lesson_number ?? null,
+        file: path.basename(e.file),
+      },
+    ]),
   );
 
   const clientEntries = {};
@@ -383,14 +472,25 @@ async function buildCourse(course, { allCoursesForLanding }) {
   for (const file of pageFiles) {
     const base = pageBaseName(file);
     const pageAbs = path.join(course.pagesDir, file);
+    const pageMeta = metaByFile[file] || {
+      courseId: course.id,
+      pageId: base,
+      kind: "lesson",
+      title: base,
+      file,
+    };
     const materialized = path.join(tmpDir, `${base}.page.tsx`);
-    materializePage(pageAbs, materialized, { idToHtml, storePrefix });
+    materializePage(pageAbs, materialized, {
+      idToHtml,
+      storePrefix,
+      kind: pageMeta.kind,
+    });
     const clientEntry = path.join(tmpDir, `${base}.client.tsx`);
     const ssrEntry = path.join(tmpDir, `${base}.ssr.tsx`);
     writeClientEntry(materialized, clientEntry);
     writeSsrEntry(materialized, ssrEntry);
     clientEntries[base] = clientEntry;
-    ssrEntryPaths.push({ file, base, ssrEntry });
+    ssrEntryPaths.push({ file, base, ssrEntry, pageMeta });
   }
 
   console.log(`[${course.id}] Bundling client assets…`);
@@ -436,7 +536,7 @@ async function buildCourse(course, { allCoursesForLanding }) {
   let ok = 0;
   const failures = [];
 
-  for (const { file, base } of ssrEntryPaths) {
+  for (const { file, base, pageMeta } of ssrEntryPaths) {
     process.stdout.write(`[${course.id}] Prerender ${file}… `);
     try {
       const ssrOut = path.join(tmpDir, "ssr", `${base}.js`);
@@ -446,13 +546,14 @@ async function buildCourse(course, { allCoursesForLanding }) {
         throw new Error("Page default export is not a component");
       }
       const body = renderToString(createElement(Page));
-      const title = titleByFile[file] || base;
+      const title = pageMeta?.title || base;
       const html = htmlShell({
         title,
         body,
         scriptSrc: `./assets/${base}.js`,
         cssHref: "./shared.css",
         faviconHref: "../favicon.svg",
+        pageMeta,
       });
       fs.writeFileSync(path.join(outCourse, `${base}.html`), html);
       ok += 1;

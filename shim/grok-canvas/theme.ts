@@ -1,3 +1,5 @@
+import { useMemo, useSyncExternalStore } from "react";
+
 export type GrokTheme = {
   bg: { subtle: string; elevated: string; page: string };
   border: { subtle: string; default: string; strong: string };
@@ -119,4 +121,27 @@ export function getTheme(dark?: boolean): GrokTheme {
     return buildTheme(window.matchMedia("(prefers-color-scheme: dark)").matches);
   }
   return buildTheme(false);
+}
+
+function subscribeColorScheme(onStoreChange: () => void) {
+  if (typeof window === "undefined" || !window.matchMedia) {
+    return () => {};
+  }
+  const mq = window.matchMedia("(prefers-color-scheme: dark)");
+  mq.addEventListener("change", onStoreChange);
+  return () => mq.removeEventListener("change", onStoreChange);
+}
+
+function getColorSchemeSnapshot() {
+  if (typeof window === "undefined" || !window.matchMedia) return false;
+  return window.matchMedia("(prefers-color-scheme: dark)").matches;
+}
+
+export function useGrokTheme(): GrokTheme {
+  const dark = useSyncExternalStore(
+    subscribeColorScheme,
+    getColorSchemeSnapshot,
+    () => false,
+  );
+  return useMemo(() => getTheme(dark), [dark]);
 }
