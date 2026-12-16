@@ -1,0 +1,9 @@
+[
+  {
+    "id": "snowflake-snowpro-core",
+    "title": "Snowflake SnowPro Core (COF-C03)",
+    "description": "Architecture through Cortex AI — 30 lessons, 28 quizzes, and a 100-question timed mock exam.",
+    "hub": "snowflake-snowpro-core/00-hub.html",
+    "manifest": "snowflake-snowpro-core/manifest.json"
+  }
+]

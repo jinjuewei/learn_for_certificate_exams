@@ -1,0 +1,5 @@
+# Cloudflare Pages project configuration for direct uploads via Wrangler.
+# Static assets are produced by `npm run build` into ./dist
+name = "learn-for-certificate-exams"
+compatibility_date = "2026-03-16"
+pages_build_output_dir = "dist"
