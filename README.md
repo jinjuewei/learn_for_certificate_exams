@@ -6,13 +6,16 @@ Static study sites for certification exams. Courses live as React/TSX page sourc
 
 ```
 courses.json                 # Registry of available courses (landing page)
-index (generated)            # dist/index.html lists courses
+index.html                   # Landing page template (course list filled at build)
+templates/course/            # Scaffold used by npm run new-course
 snowflake-snowpro-core/      # First course: SnowPro Core COF-C03
-  pages/*.tsx                # Source of truth (60 pages)
+  pages/*.tsx                # Source of truth
   manifest.json              # Order, canvas_id → file map, prev/next
+  components/                # Optional course-local React modules
   CANVAS_COMPONENTS.md       # grok/canvas API notes from the export
-shim/grok-canvas/            # Reimplementation of the grok/canvas kit
-scripts/build.mjs            # Link-aware prerender + hydrate bundles
+shim/grok-canvas/            # Shared reimplementation of the grok/canvas kit
+scripts/build.mjs            # Builds every course listed in courses.json
+scripts/new-course.mjs       # Scaffold a new course folder + registry entry
 scripts/deploy.mjs           # Cloudflare Pages deploy via Wrangler
 .github/workflows/deploy.yml # Build + deploy on push to main
 dist/                        # Build output (gitignored)
@@ -26,7 +29,7 @@ npm run build
 npm run preview   # serves ./dist on http://localhost:4173
 ```
 
-Open the landing page, then **Snowflake SnowPro Core** → course hub. Quizzes and the mock exam stay interactive after hydration.
+Open the landing page, then a course hub. Quizzes and interactive pages stay live after hydration.
 
 ## Build
 
@@ -34,13 +37,20 @@ Open the landing page, then **Snowflake SnowPro Core** → course hub. Quizzes a
 npm run build
 ```
 
-Produces:
+Loops over every entry in `courses.json` and produces:
 
 - `dist/index.html` — course listing
-- `dist/snowflake-snowpro-core/*.html` — 60 prerendered pages
-- `dist/snowflake-snowpro-core/assets/*.js` — per-page hydration bundles
+- `dist/<course-id>/*.html` — prerendered pages
+- `dist/<course-id>/assets/*.js` — per-page hydration bundles
+- `dist/<course-id>/manifest.json` — copied from the course
 
-Internal `cursor.com/canvas/...` links are rewritten to relative `.html` paths in the page sources.
+Build a single course (still regenerates the landing list from the full registry):
+
+```bash
+npm run build -- --course snowflake-snowpro-core
+```
+
+Canvas store URLs (`https://cursor.com/canvas/store-…/<canvas_id>`) are rewritten to relative `.html` paths using each course’s `manifest.json`. You can set an optional `canvas_store` field on a course entry if auto-detection is not enough.
 
 ## Deploy (Cloudflare Pages)
 
@@ -85,9 +95,21 @@ On every push to `main`, `.github/workflows/deploy.yml` runs `npm ci`, `npm run 
 
 ## Adding a new course
 
-1. Create a folder at the repo root, e.g. `aws-saa-c03/`, with `pages/*.tsx`, `manifest.json`, and optional docs.
-2. Either reuse `shim/grok-canvas` (same imports) or add course-specific components.
-3. Register the course in `courses.json`:
+No build-script edits are required. A course is a folder plus a `courses.json` entry.
+
+### Quick scaffold
+
+```bash
+npm run new-course -- my-cert-id --title "My Cert" --description "Short blurb"
+npm run build
+```
+
+That copies `templates/course/` to `my-cert-id/`, writes a starter hub + `manifest.json`, and appends the registry entry.
+
+### Manual layout
+
+1. Create `<course-id>/pages/*.tsx` and `<course-id>/manifest.json` (same shape as Snowflake: `file`, `canvas_id`, `title`, `kind`, …).
+2. Register the course in `courses.json`:
 
 ```json
 {
@@ -95,12 +117,23 @@ On every push to `main`, `.github/workflows/deploy.yml` runs `npm ci`, `npm run 
   "title": "AWS Solutions Architect Associate",
   "description": "…",
   "hub": "aws-saa-c03/00-hub.html",
-  "manifest": "aws-saa-c03/manifest.json"
+  "manifest": "aws-saa-c03/manifest.json",
+  "canvas_store": "https://cursor.com/canvas/store-xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
 }
 ```
 
-4. Extend `scripts/build.mjs` to prerender the new course directory the same way as Snowflake (or generalize the loop over `courses.json`).
-5. Run `npm run build` and confirm the landing page links to the new hub.
+`hub` and `manifest` default to `<id>/00-hub.html` and `<id>/manifest.json` if omitted. `canvas_store` is optional; when present (or when store URLs are found in the pages), the build rewrites those links via the manifest.
+
+3. Run `npm run build`. Missing folders or manifests fail with a clear error naming the course.
+
+### Shared kit vs course-local components
+
+- **Shared UI** lives in `shim/grok-canvas/` and is imported as `grok/canvas` (Page, Section, quizzes, diagrams, hooks, …).
+- **Course-only components** go in `<course-id>/components/`. Import them either:
+  - with a relative path from a page: `import Thing from "../components/Thing";`, or
+  - with the build alias: `import Thing from "course-local/Thing";`
+
+Pages keep using `export default function …()` and the same React patterns as the Snowflake export.
 
 ## SnowPro Core course
 

@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",
+    "new-course": "node scripts/new-course.mjs",
     "preview": "npx --yes serve dist -p 4173",
     "deploy": "node scripts/deploy.mjs"
   },
