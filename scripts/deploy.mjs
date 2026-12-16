@@ -8,6 +8,12 @@
  *
  * Optional:
  *   CF_PAGES_PROJECT       – Pages project name (default: learn-for-certificate-exams)
+ *   CF_PAGES_BRANCH        – Git branch Pages should treat this upload as
+ *                            (default: main → production). Override for previews.
+ *
+ * CLI:
+ *   npm run deploy -- --branch preview-feature
+ *   (CLI --branch wins over CF_PAGES_BRANCH)
  */
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -17,6 +23,25 @@ const root = path.resolve(import.meta.dirname, "..");
 const dist = path.join(root, "dist");
 const projectName =
   process.env.CF_PAGES_PROJECT || "learn-for-certificate-exams";
+const DEFAULT_BRANCH = "main";
+
+function parseBranchArg(argv) {
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    if (arg === "--branch" && argv[i + 1]) {
+      return argv[i + 1];
+    }
+    if (arg.startsWith("--branch=")) {
+      return arg.slice("--branch=".length);
+    }
+  }
+  return null;
+}
+
+const branch =
+  parseBranchArg(process.argv.slice(2)) ||
+  process.env.CF_PAGES_BRANCH ||
+  DEFAULT_BRANCH;
 
 function fail(msg) {
   console.error(msg);
@@ -53,18 +78,25 @@ const created = run([
   "create",
   projectName,
   "--production-branch",
-  "master",
+  DEFAULT_BRANCH,
 ]);
 // create fails if project already exists — that is fine
 if (created !== 0) {
-  console.log("(create exited non-zero; continuing if the project already exists)");
+  console.log(
+    "(create exited non-zero; continuing if the project already exists)",
+  );
 }
 
-console.log(`Deploying ${dist} → ${projectName}…`);
+console.log(
+  `Deploying ${dist} → ${projectName} (branch: ${branch}${
+    branch === DEFAULT_BRANCH ? ", production" : ", preview"
+  })…`,
+);
 const status = run([
   "pages",
   "deploy",
   dist,
   `--project-name=${projectName}`,
+  `--branch=${branch}`,
 ]);
 process.exit(status);

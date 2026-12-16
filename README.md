@@ -53,7 +53,14 @@ Project name: **`learn-for-certificate-exams`**.
 | `CLOUDFLARE_API_TOKEN` | GitHub Actions secret + local env | API token with **Cloudflare Pages** edit permission (Account → Cloudflare Pages → Edit) |
 | `CLOUDFLARE_ACCOUNT_ID` | GitHub Actions secret + local env | Your Cloudflare account ID |
 
-Optional: `CF_PAGES_PROJECT` overrides the Pages project name (default `learn-for-certificate-exams`).
+Optional:
+
+| Name | Purpose |
+|------|---------|
+| `CF_PAGES_PROJECT` | Pages project name (default `learn-for-certificate-exams`) |
+| `CF_PAGES_BRANCH` | Branch name passed to `wrangler pages deploy --branch` (default `main` → production). Use another value for preview deploys. |
+
+CLI override: `npm run deploy -- --branch preview-feature` (wins over `CF_PAGES_BRANCH`).
 
 ### Local deploy
 
@@ -64,15 +71,17 @@ export CLOUDFLARE_ACCOUNT_ID=…
 npm run deploy
 ```
 
-`npm run deploy` creates the Pages project if it is missing, then runs:
+`npm run deploy` creates the Pages project if it is missing (production branch `main`), then runs:
 
 ```bash
-wrangler pages deploy dist --project-name=learn-for-certificate-exams
+wrangler pages deploy dist --project-name=learn-for-certificate-exams --branch=main
 ```
+
+Always pass `--branch` (default `main`) so a checkout that is not on `main` still updates production instead of creating a preview.
 
 ### GitHub Actions
 
-On every push to `main` or `master`, `.github/workflows/deploy.yml` runs `npm ci`, `npm run build`, and `npm run deploy` using the repository secrets above.
+On every push to `main`, `.github/workflows/deploy.yml` runs `npm ci`, `npm run build`, and `npm run deploy` with `CF_PAGES_BRANCH=main`, so the site updates at https://learn-for-certificate-exams.pages.dev.
 
 ## Adding a new course
 
