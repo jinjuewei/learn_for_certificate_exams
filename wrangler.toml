@@ -11,8 +11,13 @@ database_name = "learn-for-certificate-exams-progress"
 database_id = "2d5020db-d50b-496b-89f9-fb9f96ec85a1"
 migrations_dir = "migrations"
 
-# Production Access settings are configured in the Cloudflare dashboard as
-# Pages environment variables (ACCESS_TEAM_DOMAIN, ACCESS_AUD), not committed here.
+# Access settings. These are not secrets (the team domain and AUD tag are public
+# identifiers). They live here because wrangler.toml is the source of truth for a
+# Pages project's config: a wrangler pages deploy resets dashboard-set variables
+# that are not declared in this file.
+[vars]
+ACCESS_TEAM_DOMAIN = "https://jjontheramble.cloudflareaccess.com"
+ACCESS_AUD = "4c581d14876137d7177ce99d89332e7280adf0d713fda3889978f59272e76579"
 # For local only (never set in production):
 #   DEV_AUTH_BYPASS = "1"
 #   DEV_USER_EMAIL = "you@example.com"
