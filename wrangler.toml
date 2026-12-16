@@ -4,13 +4,11 @@ name = "learn-for-certificate-exams"
 compatibility_date = "2026-03-16"
 pages_build_output_dir = "dist"
 
-# Replace database_id after: wrangler d1 create learn-for-certificate-exams-progress
+# D1 database learn-for-certificate-exams-progress (created 2026-12-16)
 [[d1_databases]]
 binding = "DB"
 database_name = "learn-for-certificate-exams-progress"
-# Placeholder UUID — replace with the id from `wrangler d1 create …` before remote use.
-# Local `wrangler pages dev` / `d1 migrations apply --local` work with this value.
-database_id = "00000000-0000-4000-8000-000000000001"
+database_id = "2d5020db-d50b-496b-89f9-fb9f96ec85a1"
 migrations_dir = "migrations"
 
 # Production Access settings are configured in the Cloudflare dashboard as
