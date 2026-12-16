@@ -8,8 +8,10 @@
  *
  * Optional:
  *   CF_PAGES_PROJECT       – Pages project name (default: learn-for-certificate-exams)
- *   CF_PAGES_BRANCH        – Git branch Pages should treat this upload as
- *                            (default: main → production). Override for previews.
+ *   CF_PAGES_BRANCH        – Branch name Pages should treat this upload as
+ *                            (default: main → production on the CF project).
+ *                            The GitHub repo default branch is `master`; CI
+ *                            pushes to master but deploys with branch=main.
  *
  * CLI:
  *   npm run deploy -- --branch preview-feature
@@ -23,6 +25,7 @@ const root = path.resolve(import.meta.dirname, "..");
 const dist = path.join(root, "dist");
 const projectName =
   process.env.CF_PAGES_PROJECT || "learn-for-certificate-exams";
+// Cloudflare Pages production branch for this project (cannot be renamed).
 const DEFAULT_BRANCH = "main";
 
 function parseBranchArg(argv) {

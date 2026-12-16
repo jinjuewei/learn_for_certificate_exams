@@ -2,38 +2,20 @@ import React, {
   useState,
   useMemo,
   useEffect,
-  useSyncExternalStore,
   type CSSProperties,
   type ReactNode,
 } from "react";
-import { getTheme, type GrokTheme } from "./theme";
+import { useGrokTheme, type GrokTheme } from "./theme";
 import { computeDAGLayout } from "./layout";
+import {
+  ProgressChrome,
+  LessonCompleteButton,
+  HubProgressPanel,
+} from "../progress/ui.tsx";
+import { getPageMeta, getProgressStore } from "../progress/client.ts";
 
-export { useState, useMemo, useEffect, computeDAGLayout };
+export { useState, useMemo, useEffect, computeDAGLayout, useGrokTheme };
 export type { GrokTheme };
-
-function subscribeColorScheme(onStoreChange: () => void) {
-  if (typeof window === "undefined" || !window.matchMedia) {
-    return () => {};
-  }
-  const mq = window.matchMedia("(prefers-color-scheme: dark)");
-  mq.addEventListener("change", onStoreChange);
-  return () => mq.removeEventListener("change", onStoreChange);
-}
-
-function getColorSchemeSnapshot() {
-  if (typeof window === "undefined" || !window.matchMedia) return false;
-  return window.matchMedia("(prefers-color-scheme: dark)").matches;
-}
-
-export function useGrokTheme(): GrokTheme {
-  const dark = useSyncExternalStore(
-    subscribeColorScheme,
-    getColorSchemeSnapshot,
-    () => false,
-  );
-  return useMemo(() => getTheme(dark), [dark]);
-}
 
 type PageProps = {
   title: string;
@@ -44,6 +26,12 @@ type PageProps = {
 
 export function Page({ title, summary, width = "column", children }: PageProps) {
   const theme = useGrokTheme();
+  const [clientReady, setClientReady] = useState(false);
+  useEffect(() => {
+    setClientReady(true);
+    getProgressStore();
+  }, []);
+  const meta = clientReady ? getPageMeta() : null;
   const maxWidth = width === "column" ? 780 : undefined;
   return (
     <div
@@ -94,6 +82,13 @@ export function Page({ title, summary, width = "column", children }: PageProps) 
             </p>
           ) : null}
         </header>
+        {clientReady ? <ProgressChrome meta={meta} /> : null}
+        {clientReady && meta?.kind === "lesson" ? (
+          <LessonCompleteButton meta={meta} />
+        ) : null}
+        {clientReady && meta?.kind === "hub" && meta.courseId ? (
+          <HubProgressPanel courseId={meta.courseId} />
+        ) : null}
         <div
           className="gc-page-body"
           style={{ display: "grid", gap: 28, minWidth: 0 }}
